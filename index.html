@@ -215,35 +215,28 @@
         z-index: 7;
       }
 
-      /* Faux cursors */
-      .fake-cursor {
-        position: absolute;
-        width: 2px;
-        height: 18px;
-        background: #00ffdd;
-        animation: blink 1s steps(2) infinite;
-        z-index: 4;
+      /* Ghost pointer cursors (replace old blinking bars) */
+      .ghost-pointer {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 24px;
+        height: 24px;
         pointer-events: none;
-        mix-blend-mode: screen;
+        z-index: 50;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath fill='white' stroke='black' stroke-width='1' d='M2 2 L10 14 L11 11 L16 18 L18 17 L13 10 L16 9 Z'/%3E%3C/svg%3E")
+          center/contain no-repeat;
+        image-rendering: -webkit-optimize-contrast;
+        filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.25));
+        opacity: 0.88;
+        transform-origin: 2px 2px; /* approximate hot spot */
+        mix-blend-mode: normal;
       }
-      .fake-cursor.alt {
-        background: #ff66ff;
-        height: 20px;
+      .ghost-pointer.dim {
+        opacity: 0.55;
       }
-      .fake-cursor.alt2 {
-        background: #ffff66;
-        height: 16px;
-      }
-      @keyframes blink {
-        0% {
-          opacity: 1;
-        }
-        50% {
-          opacity: 0;
-        }
-        100% {
-          opacity: 1;
-        }
+      .ghost-pointer.faint {
+        opacity: 0.35;
       }
 
       /* Confetti */
@@ -397,10 +390,7 @@
         </div>
       </div>
 
-      <!-- three fake cursors -->
-      <div id="cursor1" class="fake-cursor"></div>
-      <div id="cursor2" class="fake-cursor alt"></div>
-      <div id="cursor3" class="fake-cursor alt2"></div>
+      <!-- ghost cursors injected via JS -->
 
       <!-- modal -->
       <div
@@ -454,9 +444,7 @@
       const modalConfirm = document.getElementById('modalConfirm');
       const modalCancel = document.getElementById('modalCancel');
       const confirmCheckbox = document.getElementById('confirmCheckbox');
-      const cursor1 = document.getElementById('cursor1');
-      const cursor2 = document.getElementById('cursor2');
-      const cursor3 = document.getElementById('cursor3');
+      // (old fake cursor elements removed; we now spawn ghost pointers dynamically)
 
       let lastTypedAt = Date.now();
       let suggestionTimer = null;
@@ -611,19 +599,96 @@
         return { left: rect.left, top: rect.top, textareaRect };
       }
 
-      /* place fake cursors near real one with offsets */
-      function updateFakeCursors() {
-        const rect = getCaretCoordinates(prompt);
-        if (!rect) return;
-        // slightly offset each fake cursor
-        const offsets = [-20, +10, +28];
-        [cursor1, cursor2, cursor3].forEach((c, i) => {
-          c.style.left = rect.left + offsets[i] + 'px';
-          c.style.top = rect.top - 2 + 'px';
-          c.style.display = 'block';
-        });
+      /* === Confusing ghost pointer cursors === */
+      const ghostCursors = [];
+      const GHOST_COUNT = 6;
+      let mouseX = window.innerWidth / 2;
+      let mouseY = window.innerHeight / 2;
+      window.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+      });
+
+      function spawnGhosts() {
+        for (let i = 0; i < GHOST_COUNT; i++) {
+          const el = document.createElement('div');
+          el.className =
+            'ghost-pointer' +
+            (i % 3 === 1 ? ' dim' : i % 3 === 2 ? ' faint' : '');
+          document.body.appendChild(el);
+          ghostCursors.push({
+            el,
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            vx: 0,
+            vy: 0,
+            targetX: Math.random() * window.innerWidth,
+            targetY: Math.random() * window.innerHeight,
+            jitter: 0.4 + Math.random() * 0.4,
+            scale: 0.85 + Math.random() * 0.35,
+            flip: Math.random() < 0.33 ? -1 : 1,
+          });
+        }
       }
-      setInterval(updateFakeCursors, 120);
+      spawnGhosts();
+
+      function retarget(g) {
+        // 60% of the time head vaguely toward the real mouse (with offset), else wander
+        if (Math.random() < 0.6) {
+          g.targetX = mouseX + (Math.random() * 320 - 160);
+          g.targetY = mouseY + (Math.random() * 220 - 110);
+        } else {
+          g.targetX = Math.random() * window.innerWidth;
+          g.targetY = Math.random() * window.innerHeight;
+        }
+      }
+
+      let lastRetarget = 0;
+      function animateGhosts(ts) {
+        if (!lastRetarget || ts - lastRetarget > 900) {
+          ghostCursors.forEach((g) => {
+            if (Math.random() < 0.55) retarget(g);
+          });
+          lastRetarget = ts;
+        }
+        ghostCursors.forEach((g, idx) => {
+          const dx = g.targetX - g.x;
+          const dy = g.targetY - g.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const ax = (dx / dist) * 0.5;
+          const ay = (dy / dist) * 0.5;
+          g.vx = (g.vx + ax * 0.06) * 0.94;
+          g.vy = (g.vy + ay * 0.06) * 0.94;
+          // add jitter
+          g.vx += (Math.random() - 0.5) * 0.06 * g.jitter;
+          g.vy += (Math.random() - 0.5) * 0.06 * g.jitter;
+          g.x += g.vx;
+          g.y += g.vy;
+          // soft boundaries
+          if (g.x < -20) g.x = window.innerWidth + 10;
+          if (g.x > window.innerWidth + 20) g.x = -10;
+          if (g.y < -20) g.y = window.innerHeight + 10;
+          if (g.y > window.innerHeight + 20) g.y = -10;
+          // subtle flutter rotation
+          const angle =
+            Math.atan2(g.vy, g.vx) * 0.2 * g.flip +
+            Math.sin(ts / 240 + idx) * 0.15;
+          // if very near real mouse, fade slightly
+          const near = Math.hypot(g.x - mouseX, g.y - mouseY) < 26;
+          g.el.style.opacity = near ? '0.22' : '';
+          g.el.style.transform = `translate3d(${g.x.toFixed(2)}px, ${g.y.toFixed(2)}px,0) scale(${g.scale}) rotate(${angle}rad)`;
+        });
+        requestAnimationFrame(animateGhosts);
+      }
+      requestAnimationFrame(animateGhosts);
+
+      // Adjust targets on resize
+      window.addEventListener('resize', () => {
+        ghostCursors.forEach((g) => {
+          g.x = Math.min(g.x, window.innerWidth - 10);
+          g.y = Math.min(g.y, window.innerHeight - 10);
+        });
+      });
 
       /* suggestion injection overwrites text mid-typing */
       function injectSuggestion() {
