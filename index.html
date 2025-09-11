@@ -8,338 +8,7 @@
       name="description"
       content="A deliberately terrible AI chat prompt box."
     />
-    <style>
-      :root {
-        --bg1: #ff00cc;
-        --bg2: #00ffee;
-        --accent: #fff200;
-      }
-      html,
-      body {
-        height: 100%;
-        margin: 0;
-        font-family:
-          Inter,
-          system-ui,
-          Segoe UI,
-          Roboto,
-          'Helvetica Neue',
-          Arial;
-        cursor:
-          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath fill='white' stroke='black' stroke-width='1' d='M2 2 L10 14 L11 11 L16 18 L18 17 L13 10 L16 9 Z'/%3E%3C/svg%3E")
-            12 12,
-          auto;
-      }
-      body,
-      #root {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, var(--bg1), var(--bg2));
-        animation: hue 10s linear infinite;
-        overflow: hidden;
-      }
-      @keyframes hue {
-        0% {
-          filter: hue-rotate(0deg);
-        }
-        100% {
-          filter: hue-rotate(360deg);
-        }
-      }
-
-      /* Container */
-      .chat-shell {
-        width: 900px;
-        max-width: 95%;
-        height: 520px;
-        background: rgba(10, 10, 10, 0.45);
-        border-radius: 18px;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
-        position: relative;
-        overflow: hidden;
-        padding: 18px;
-        color: #fff;
-        backdrop-filter: blur(6px) saturate(1.2);
-      }
-
-      /* Animated over-the-top border */
-      .chat-shell::before {
-        content: '';
-        position: absolute;
-        inset: -3px;
-        border-radius: 20px;
-        background: conic-gradient(
-          from 0deg,
-          rgba(255, 255, 255, 0.15),
-          rgba(255, 0, 150, 0.35),
-          rgba(0, 255, 200, 0.35),
-          rgba(255, 255, 0, 0.35)
-        );
-        z-index: 0;
-        filter: blur(8px);
-        transform: scale(1.02);
-        animation: spin 6s linear infinite;
-        mix-blend-mode: screen;
-      }
-      @keyframes spin {
-        to {
-          transform: rotate(1turn) scale(1.02);
-        }
-      }
-
-      .content {
-        position: relative;
-        z-index: 2;
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-      }
-
-      /* Fake chat area */
-      .history {
-        flex: 1;
-        overflow: auto;
-        padding: 12px;
-        border-radius: 12px;
-        background: linear-gradient(
-          180deg,
-          rgba(255, 255, 255, 0.02),
-          rgba(0, 0, 0, 0.15)
-        );
-        margin-bottom: 12px;
-        font-size: 14px;
-      }
-      .history p {
-        margin: 8px 0;
-        opacity: 0.8;
-      }
-
-      /* Prompt area - large and obnoxious */
-      .prompt-wrap {
-        position: relative;
-        display: flex;
-        align-items: flex-end;
-      }
-
-      /* Overlaid placeholder that doesn't disappear */
-      .floating-placeholder {
-        position: absolute;
-        left: 24px;
-        top: 8px;
-        pointer-events: none;
-        font-size: 13px;
-        color: rgba(255, 255, 255, 0.25);
-        mix-blend-mode: overlay;
-        transform: translateY(4px);
-        z-index: 3;
-        white-space: nowrap;
-      }
-
-      .prompt {
-        width: 100%;
-        min-height: 64px;
-        max-height: 240px;
-        resize: none;
-        padding: 20px 18px;
-        border-radius: 12px;
-        background: linear-gradient(
-          90deg,
-          rgba(255, 255, 255, 0.03),
-          rgba(255, 255, 255, 0.01)
-        );
-        color: #fff;
-        font-size: 15px;
-        line-height: 1.45;
-        outline: none;
-        border: 2px solid rgba(255, 255, 255, 0.06);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
-        caret-color: cyan;
-        position: relative;
-        z-index: 2;
-        overflow: auto;
-      }
-
-      /* Little "helpful" auto-suggest chip that will inject text */
-      .suggestion-chip {
-        position: absolute;
-        right: 12px;
-        bottom: 12px;
-        background: rgba(0, 0, 0, 0.6);
-        padding: 6px 8px;
-        border-radius: 999px;
-        font-size: 13px;
-        color: #fff;
-        z-index: 5;
-        cursor: pointer;
-        user-select: none;
-        border: 1px dashed rgba(255, 255, 255, 0.15);
-        transform-origin: center;
-        animation: pulse 2s infinite;
-      }
-      @keyframes pulse {
-        0% {
-          transform: scale(1);
-        }
-        50% {
-          transform: scale(1.06);
-        }
-        100% {
-          transform: scale(1);
-        }
-      }
-
-      /* Distant send button (top-left) */
-      .send-area {
-        position: absolute;
-        left: 10px;
-        top: 10px;
-        z-index: 6;
-      }
-      .send-btn {
-        background: linear-gradient(180deg, #111, #222);
-        color: #fff;
-        padding: 10px 14px;
-        border-radius: 8px;
-        border: 2px solid rgba(255, 255, 255, 0.08);
-        cursor: pointer;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
-      }
-
-      /* Tiny tooltip when Enter blocked */
-      .enter-tip {
-        position: absolute;
-        right: 8px;
-        top: -26px;
-        font-size: 12px;
-        color: #ffeb99;
-        background: rgba(0, 0, 0, 0.5);
-        padding: 6px 8px;
-        border-radius: 6px;
-        z-index: 7;
-      }
-
-      /* Ghost pointer cursors (replace old blinking bars) */
-      .ghost-pointer {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 24px;
-        height: 24px;
-        pointer-events: none;
-        z-index: 50;
-        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath fill='white' stroke='black' stroke-width='1' d='M2 2 L10 14 L11 11 L16 18 L18 17 L13 10 L16 9 Z'/%3E%3C/svg%3E")
-          center/contain no-repeat;
-        image-rendering: -webkit-optimize-contrast;
-        filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.25));
-        opacity: 0.88;
-        transform-origin: 2px 2px; /* approximate hot spot */
-        mix-blend-mode: normal;
-      }
-      .ghost-pointer.dim {
-        opacity: 0.55;
-      }
-      .ghost-pointer.faint {
-        opacity: 0.35;
-      }
-
-      /* Confetti */
-      .confetti {
-        position: absolute;
-        width: 8px;
-        height: 8px;
-        border-radius: 2px;
-        z-index: 10;
-        pointer-events: none;
-        opacity: 0.95;
-      }
-
-      /* Modal */
-      .modal {
-        position: fixed;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: rgba(0, 0, 0, 0.6);
-        z-index: 99;
-        visibility: hidden;
-        opacity: 0;
-        transition:
-          opacity 0.18s ease,
-          visibility 0.18s ease;
-      }
-      .modal.show {
-        visibility: visible;
-        opacity: 1;
-      }
-      .modal-card {
-        width: 420px;
-        background: linear-gradient(180deg, #111, #0b0b0b);
-        color: #fff;
-        padding: 18px;
-        border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
-      }
-      .modal-card h3 {
-        margin: 0 0 8px 0;
-      }
-      .modal-card p {
-        margin: 6px 0 14px 0;
-        color: #ddd;
-      }
-      .modal-actions {
-        text-align: right;
-      }
-      .btn {
-        padding: 8px 12px;
-        border-radius: 8px;
-        cursor: pointer;
-        border: none;
-      }
-      .btn.affirm {
-        background: #2a6;
-        color: #031;
-        margin-left: 8px;
-        position: fixed;
-        top: 10%;
-        left: 10%;
-      }
-      .btn.cancel {
-        background: #333;
-        color: #ddd;
-      }
-
-      /* Small "suggest rewrite" popup */
-      .rewrite-popup {
-        position: absolute;
-        right: 20px;
-        top: -52px;
-        padding: 10px 12px;
-        background: rgba(10, 10, 10, 0.85);
-        border-radius: 10px;
-        color: #fff;
-        font-size: 13px;
-        border: 1px dashed rgba(255, 255, 255, 0.06);
-        z-index: 8;
-        display: none;
-      }
-
-      /* tiny credit counter */
-      .credits {
-        position: absolute;
-        right: 10px;
-        top: 10px;
-        z-index: 6;
-        font-size: 13px;
-        color: #ffefb0;
-        background: rgba(0, 0, 0, 0.4);
-        padding: 6px 8px;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.03);
-      }
-    </style>
+    <link rel="stylesheet" href="index.css" />
   </head>
   <body>
     <div class="chat-shell" role="application" aria-label="Bad AI chat UI">
@@ -348,8 +17,6 @@
           SEND
         </button>
       </div>
-
-      <div class="credits">0.00023 credits</div>
 
       <div class="content">
         <div class="history" id="history" aria-live="polite">
@@ -394,8 +61,6 @@
         </div>
       </div>
 
-      <!-- ghost cursors injected via JS -->
-
       <!-- modal -->
       <div
         id="modal"
@@ -406,10 +71,6 @@
       >
         <div class="modal-card">
           <h3>Are you REALLY sure?</h3>
-          <p>
-            This will use <strong>0.00023 credits</strong> and may change your
-            life's trajectory. Proceed?
-          </p>
           <div
             style="
               display: flex;
@@ -448,7 +109,6 @@
       const modalConfirm = document.getElementById('modalConfirm');
       const modalCancel = document.getElementById('modalCancel');
       const confirmCheckbox = document.getElementById('confirmCheckbox');
-      // (old fake cursor elements removed; we now spawn ghost pointers dynamically)
 
       let lastTypedAt = Date.now();
       let suggestionTimer = null;
@@ -566,10 +226,10 @@
           sendBtn.animate(
             [
               { transform: 'translateY(0)' },
-              { transform: 'translateY(-3px)' },
+              { transform: 'translateY(-300px)' },
               { transform: 'translateY(0)' },
             ],
-            { duration: 220 }
+            { duration: 500 }
           );
           return false;
         }
@@ -602,97 +262,6 @@
         // return coordinates relative to viewport
         return { left: rect.left, top: rect.top, textareaRect };
       }
-
-      /* === Confusing ghost pointer cursors === */
-      const ghostCursors = [];
-      const GHOST_COUNT = 6;
-      let mouseX = window.innerWidth / 2;
-      let mouseY = window.innerHeight / 2;
-      window.addEventListener('mousemove', (e) => {
-        mouseX = e.clientX;
-        mouseY = e.clientY;
-      });
-
-      function spawnGhosts() {
-        for (let i = 0; i < GHOST_COUNT; i++) {
-          const el = document.createElement('div');
-          el.className =
-            'ghost-pointer' +
-            (i % 3 === 1 ? ' dim' : i % 3 === 2 ? ' faint' : '');
-          document.body.appendChild(el);
-          ghostCursors.push({
-            el,
-            x: Math.random() * window.innerWidth,
-            y: Math.random() * window.innerHeight,
-            vx: 0,
-            vy: 0,
-            targetX: Math.random() * window.innerWidth,
-            targetY: Math.random() * window.innerHeight,
-            jitter: 0.4 + Math.random() * 0.4,
-            scale: 0.85 + Math.random() * 0.35,
-            flip: Math.random() < 0.33 ? -1 : 1,
-          });
-        }
-      }
-      spawnGhosts();
-
-      function retarget(g) {
-        // 60% of the time head vaguely toward the real mouse (with offset), else wander
-        if (Math.random() < 0.6) {
-          g.targetX = mouseX + (Math.random() * 320 - 160);
-          g.targetY = mouseY + (Math.random() * 220 - 110);
-        } else {
-          g.targetX = Math.random() * window.innerWidth;
-          g.targetY = Math.random() * window.innerHeight;
-        }
-      }
-
-      let lastRetarget = 0;
-      function animateGhosts(ts) {
-        if (!lastRetarget || ts - lastRetarget > 900) {
-          ghostCursors.forEach((g) => {
-            if (Math.random() < 0.55) retarget(g);
-          });
-          lastRetarget = ts;
-        }
-        ghostCursors.forEach((g, idx) => {
-          const dx = g.targetX - g.x;
-          const dy = g.targetY - g.y;
-          const dist = Math.hypot(dx, dy) || 1;
-          const ax = (dx / dist) * 0.5;
-          const ay = (dy / dist) * 0.5;
-          g.vx = (g.vx + ax * 0.06) * 0.94;
-          g.vy = (g.vy + ay * 0.06) * 0.94;
-          // add jitter
-          g.vx += (Math.random() - 0.5) * 0.06 * g.jitter;
-          g.vy += (Math.random() - 0.5) * 0.06 * g.jitter;
-          g.x += g.vx;
-          g.y += g.vy;
-          // soft boundaries
-          if (g.x < -20) g.x = window.innerWidth + 10;
-          if (g.x > window.innerWidth + 20) g.x = -10;
-          if (g.y < -20) g.y = window.innerHeight + 10;
-          if (g.y > window.innerHeight + 20) g.y = -10;
-          // subtle flutter rotation
-          const angle =
-            Math.atan2(g.vy, g.vx) * 0.2 * g.flip +
-            Math.sin(ts / 240 + idx) * 0.15;
-          // if very near real mouse, fade slightly
-          const near = Math.hypot(g.x - mouseX, g.y - mouseY) < 26;
-          g.el.style.opacity = near ? '0.22' : '';
-          g.el.style.transform = `translate3d(${g.x.toFixed(2)}px, ${g.y.toFixed(2)}px,0) scale(${g.scale}) rotate(${angle}rad)`;
-        });
-        requestAnimationFrame(animateGhosts);
-      }
-      requestAnimationFrame(animateGhosts);
-
-      // Adjust targets on resize
-      window.addEventListener('resize', () => {
-        ghostCursors.forEach((g) => {
-          g.x = Math.min(g.x, window.innerWidth - 10);
-          g.y = Math.min(g.y, window.innerHeight - 10);
-        });
-      });
 
       /* suggestion injection overwrites text mid-typing */
       function injectSuggestion() {
