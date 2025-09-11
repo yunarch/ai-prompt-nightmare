@@ -4,7 +4,7 @@ A deliberately nightmarish AI prompt box designed to ruin your day, confuse your
 
 **Why?** Because sometimes the fastest way to learn what **not** to do is by building a gloriously terrible UI on purpose.
 
-**Should you use this?** Absolutely not. Seriously. This is a joke project. Use it only if you enjoy chaos, blinking cursors, confetti explosions on every keystroke, and AI that aggressively autocorrects your words into nonsense.
+**Should you use this?** Absolutely not. Seriously. This is a joke project built in chaos and too little care and time. Use it only if you enjoy chaos, blinking cursors, confetti explosions on every keystroke, and AI that aggressively autocorrects your words into nonsense.
 
 - [🔗 Requirements](#-requirements)
 - [🚀 Quick Start](#-quick-start)
