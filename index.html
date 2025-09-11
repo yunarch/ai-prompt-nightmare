@@ -319,11 +319,6 @@
           2500 + Math.random() * 2000
         );
       }
-      applyRewrite.addEventListener('click', () => {
-        const example = 'Write a 1-word haiku about spreadsheets?';
-        prompt.value = example;
-        rewritePopup.style.display = 'none';
-      });
 
       /* send behavior: must click distant send; show modal */
       sendBtn.addEventListener('click', (e) => {
@@ -452,7 +447,7 @@
           // mid-sentence overwrite
           prompt.value =
             'Hello, I want the AI to explain blockchain using pastry metaphors.';
-        }, 700);
+        }, 1000);
       }, 1200);
     </script>
   </body>
