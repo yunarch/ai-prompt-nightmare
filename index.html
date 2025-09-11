@@ -223,14 +223,7 @@
           enterTip.style.opacity = 1;
           setTimeout(() => (enterTip.style.opacity = 0.9), 30);
           // shake the send button slightly (to be annoying)
-          sendBtn.animate(
-            [
-              { transform: 'translateY(0)' },
-              { transform: 'translateY(-300px)' },
-              { transform: 'translateY(0)' },
-            ],
-            { duration: 500 }
-          );
+          sendBtn.animate([{ visibility: 'visible' }], { duration: 3000 });
           return false;
         }
       });
