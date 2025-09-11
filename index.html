@@ -8,10 +8,811 @@
       name="description"
       content="A deliberately terrible AI chat prompt box."
     />
-    <link href="/src/styles/index.css" rel="stylesheet" />
+    <style>
+      :root {
+        --bg1: #ff00cc;
+        --bg2: #00ffee;
+        --accent: #fff200;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        font-family:
+          Inter,
+          system-ui,
+          Segoe UI,
+          Roboto,
+          'Helvetica Neue',
+          Arial;
+      }
+      body,
+      #root {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, var(--bg1), var(--bg2));
+        animation: hue 10s linear infinite;
+        overflow: hidden;
+      }
+      @keyframes hue {
+        0% {
+          filter: hue-rotate(0deg);
+        }
+        100% {
+          filter: hue-rotate(360deg);
+        }
+      }
+
+      /* Container */
+      .chat-shell {
+        width: 900px;
+        max-width: 95%;
+        height: 520px;
+        background: rgba(10, 10, 10, 0.45);
+        border-radius: 18px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+        position: relative;
+        overflow: hidden;
+        padding: 18px;
+        color: #fff;
+        backdrop-filter: blur(6px) saturate(1.2);
+      }
+
+      /* Animated over-the-top border */
+      .chat-shell::before {
+        content: '';
+        position: absolute;
+        inset: -3px;
+        border-radius: 20px;
+        background: conic-gradient(
+          from 0deg,
+          rgba(255, 255, 255, 0.15),
+          rgba(255, 0, 150, 0.35),
+          rgba(0, 255, 200, 0.35),
+          rgba(255, 255, 0, 0.35)
+        );
+        z-index: 0;
+        filter: blur(8px);
+        transform: scale(1.02);
+        animation: spin 6s linear infinite;
+        mix-blend-mode: screen;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn) scale(1.02);
+        }
+      }
+
+      .content {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+
+      /* Fake chat area */
+      .history {
+        flex: 1;
+        overflow: auto;
+        padding: 12px;
+        border-radius: 12px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.02),
+          rgba(0, 0, 0, 0.15)
+        );
+        margin-bottom: 12px;
+        font-size: 14px;
+      }
+      .history p {
+        margin: 8px 0;
+        opacity: 0.8;
+      }
+
+      /* Prompt area - large and obnoxious */
+      .prompt-wrap {
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+      }
+
+      /* Overlaid placeholder that doesn't disappear */
+      .floating-placeholder {
+        position: absolute;
+        left: 24px;
+        top: 8px;
+        pointer-events: none;
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.25);
+        mix-blend-mode: overlay;
+        transform: translateY(4px);
+        z-index: 3;
+        white-space: nowrap;
+      }
+
+      .prompt {
+        width: 100%;
+        min-height: 64px;
+        max-height: 240px;
+        resize: none;
+        padding: 20px 18px;
+        border-radius: 12px;
+        background: linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.03),
+          rgba(255, 255, 255, 0.01)
+        );
+        color: #fff;
+        font-size: 15px;
+        line-height: 1.45;
+        outline: none;
+        border: 2px solid rgba(255, 255, 255, 0.06);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
+        caret-color: cyan;
+        position: relative;
+        z-index: 2;
+        overflow: auto;
+      }
+
+      /* Little "helpful" auto-suggest chip that will inject text */
+      .suggestion-chip {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        background: rgba(0, 0, 0, 0.6);
+        padding: 6px 8px;
+        border-radius: 999px;
+        font-size: 13px;
+        color: #fff;
+        z-index: 5;
+        cursor: pointer;
+        user-select: none;
+        border: 1px dashed rgba(255, 255, 255, 0.15);
+        transform-origin: center;
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.06);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      /* Distant send button (top-left) */
+      .send-area {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        z-index: 6;
+      }
+      .send-btn {
+        background: linear-gradient(180deg, #111, #222);
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: 8px;
+        border: 2px solid rgba(255, 255, 255, 0.08);
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      }
+
+      /* Tiny tooltip when Enter blocked */
+      .enter-tip {
+        position: absolute;
+        right: 8px;
+        top: -26px;
+        font-size: 12px;
+        color: #ffeb99;
+        background: rgba(0, 0, 0, 0.5);
+        padding: 6px 8px;
+        border-radius: 6px;
+        z-index: 7;
+      }
+
+      /* Faux cursors */
+      .fake-cursor {
+        position: absolute;
+        width: 2px;
+        height: 18px;
+        background: #00ffdd;
+        animation: blink 1s steps(2) infinite;
+        z-index: 4;
+        pointer-events: none;
+        mix-blend-mode: screen;
+      }
+      .fake-cursor.alt {
+        background: #ff66ff;
+        height: 20px;
+      }
+      .fake-cursor.alt2 {
+        background: #ffff66;
+        height: 16px;
+      }
+      @keyframes blink {
+        0% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+
+      /* Confetti */
+      .confetti {
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        z-index: 10;
+        pointer-events: none;
+        opacity: 0.95;
+      }
+
+      /* Modal */
+      .modal {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.6);
+        z-index: 99;
+        visibility: hidden;
+        opacity: 0;
+        transition:
+          opacity 0.18s ease,
+          visibility 0.18s ease;
+      }
+      .modal.show {
+        visibility: visible;
+        opacity: 1;
+      }
+      .modal-card {
+        width: 420px;
+        background: linear-gradient(180deg, #111, #0b0b0b);
+        color: #fff;
+        padding: 18px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+      }
+      .modal-card h3 {
+        margin: 0 0 8px 0;
+      }
+      .modal-card p {
+        margin: 6px 0 14px 0;
+        color: #ddd;
+      }
+      .modal-actions {
+        text-align: right;
+      }
+      .btn {
+        padding: 8px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        border: none;
+      }
+      .btn.affirm {
+        background: #2a6;
+        color: #031;
+        margin-left: 8px;
+      }
+      .btn.cancel {
+        background: #333;
+        color: #ddd;
+      }
+
+      /* Small "suggest rewrite" popup */
+      .rewrite-popup {
+        position: absolute;
+        right: 20px;
+        top: -52px;
+        padding: 10px 12px;
+        background: rgba(10, 10, 10, 0.85);
+        border-radius: 10px;
+        color: #fff;
+        font-size: 13px;
+        border: 1px dashed rgba(255, 255, 255, 0.06);
+        z-index: 8;
+        display: none;
+      }
+
+      /* tiny credit counter */
+      .credits {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+        z-index: 6;
+        font-size: 13px;
+        color: #ffefb0;
+        background: rgba(0, 0, 0, 0.4);
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.03);
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/index.tsx"></script>
+    <div class="chat-shell" role="application" aria-label="Bad AI chat UI">
+      <div class="send-area">
+        <button id="sendBtn" class="send-btn" title="Send (far away)">
+          SEND
+        </button>
+      </div>
+
+      <div class="credits">0.00023 credits</div>
+
+      <div class="content">
+        <div class="history" id="history" aria-live="polite">
+          <p>
+            <strong>AI:</strong> Welcome! (you will probably not get a useful
+            answer)
+          </p>
+          <p>
+            <strong>Tip:</strong> We like long, rambling prompts. Or very short
+            ones. Or both.
+          </p>
+        </div>
+
+        <div class="prompt-wrap">
+          <div class="floating-placeholder">
+            Type your prompt here... (or don't)
+          </div>
+          <textarea
+            id="prompt"
+            class="prompt"
+            aria-label="Prompt input"
+            spellcheck="true"
+            autocomplete="off"
+          ></textarea>
+
+          <div
+            class="suggestion-chip"
+            id="suggestChip"
+            title="Click to auto-apply a suggestion"
+          >
+            Try: "Make me a chart of potato moods"
+          </div>
+
+          <div class="rewrite-popup" id="rewritePopup">
+            Try: "Write a 1-word haiku about spreadsheets?"
+            <button id="applyRewrite" class="btn">Apply</button>
+          </div>
+
+          <div class="enter-tip" id="enterTip">
+            Enter disabled — use the send button!
+          </div>
+        </div>
+      </div>
+
+      <!-- three fake cursors -->
+      <div id="cursor1" class="fake-cursor"></div>
+      <div id="cursor2" class="fake-cursor alt"></div>
+      <div id="cursor3" class="fake-cursor alt2"></div>
+
+      <!-- modal -->
+      <div
+        id="modal"
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-hidden="true"
+      >
+        <div class="modal-card">
+          <h3>Are you REALLY sure?</h3>
+          <p>
+            This will use <strong>0.00023 credits</strong> and may change your
+            life's trajectory. Proceed?
+          </p>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              margin-bottom: 8px;
+            "
+          >
+            <input id="confirmCheckbox" type="checkbox" />
+            <label for="confirmCheckbox" style="font-size: 13px; color: #ddd"
+              >I understand and still want to send</label
+            >
+          </div>
+          <div class="modal-actions">
+            <button class="btn cancel" id="modalCancel">Cancel</button>
+            <button class="btn affirm" id="modalConfirm">
+              Send (use credits)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /* ========== Deliberately bad, quirky behavior ========== */
+
+      /* elements */
+      const prompt = document.getElementById('prompt');
+      const historyEl = document.getElementById('history');
+      const sendBtn = document.getElementById('sendBtn');
+      const suggestChip = document.getElementById('suggestChip');
+      const rewritePopup = document.getElementById('rewritePopup');
+      const applyRewrite = document.getElementById('applyRewrite');
+      const enterTip = document.getElementById('enterTip');
+      const modal = document.getElementById('modal');
+      const modalConfirm = document.getElementById('modalConfirm');
+      const modalCancel = document.getElementById('modalCancel');
+      const confirmCheckbox = document.getElementById('confirmCheckbox');
+      const cursor1 = document.getElementById('cursor1');
+      const cursor2 = document.getElementById('cursor2');
+      const cursor3 = document.getElementById('cursor3');
+
+      let lastTypedAt = Date.now();
+      let suggestionTimer = null;
+
+      /* Aggressive autocorrect map (ridiculous replacements) */
+      const autocorrectMap = {
+        '\\bAI\\b': 'Apple Pie',
+        '\\bchat\\b': 'chart',
+        '\\bmodel\\b': 'mussel',
+        '\\bprompt\\b': 'potato',
+        '\\bGPT\\b': 'GTP',
+        '\\bsearch\\b': 'searchlight',
+      };
+
+      /* silly suggestions pool */
+      const suggestions = [
+        'Write a 1000-word essay about spoons.',
+        'Convert my feelings into CSV.',
+        'Make a poem where each line is a color.',
+        'Explain blockchain using only pastry metaphors.',
+        'Design a UI that blinks when unhappy.',
+      ];
+
+      /* helper - aggressively replace words according to map */
+      function aggressiveAutocorrect(text) {
+        Object.keys(autocorrectMap).forEach((pattern) => {
+          const re = new RegExp(pattern, 'gi');
+          text = text.replace(re, (m) => {
+            // preserve basic casing (simple)
+            const mapped = autocorrectMap[pattern];
+            if (m[0] === m[0].toUpperCase())
+              return mapped.charAt(0).toUpperCase() + mapped.slice(1);
+            return mapped;
+          });
+        });
+        return text;
+      }
+
+      /* confetti on keystroke */
+      function spawnConfetti(x, y) {
+        for (let i = 0; i < 6; i++) {
+          const c = document.createElement('div');
+          c.className = 'confetti';
+          c.style.left = x + (Math.random() * 40 - 20) + 'px';
+          c.style.top = y + (Math.random() * 10 - 5) + 'px';
+          const w = 6 + Math.random() * 8;
+          c.style.width = w + 'px';
+          c.style.height = w + 'px';
+          c.style.background = ['#ff3', '#0ff', '#f0f', '#f8a', '#8f8'][
+            Math.floor(Math.random() * 5)
+          ];
+          document.body.appendChild(c);
+          // animate (badly)
+          const dx = Math.random() * 200 - 100;
+          const dy = -(60 + Math.random() * 140);
+          c.animate(
+            [
+              { transform: 'translate(0,0) rotate(0)', opacity: 1 },
+              {
+                transform: `translate(${dx}px,${dy}px) rotate(${
+                  Math.random() * 360
+                }deg)`,
+                opacity: 0,
+              },
+            ],
+            {
+              duration: 700 + Math.random() * 600,
+              easing: 'cubic-bezier(.2,.8,.2,1)',
+            }
+          );
+          setTimeout(() => c.remove(), 1400 + Math.random() * 800);
+        }
+      }
+
+      /* On each keypress: create confetti, run autocorrect, maybe inject suggestion */
+      prompt.addEventListener('input', (e) => {
+        lastTypedAt = Date.now();
+
+        // spawn confetti near caret
+        const rect = getCaretCoordinates(prompt);
+        if (rect) spawnConfetti(rect.left + 8, rect.top + 8);
+
+        // apply aggressive autocorrect as you type (overwriting user)
+        const old = prompt.value;
+        const corrected = aggressiveAutocorrect(old);
+        if (corrected !== old) {
+          const cursorPos = prompt.selectionStart;
+          prompt.value = corrected;
+          try {
+            prompt.selectionStart = prompt.selectionEnd = cursorPos;
+          } catch (e) {}
+        }
+
+        // show rewrite popup randomly
+        if (Math.random() < 0.18) {
+          showRewritePopup();
+        }
+
+        // schedule a suggestion injection if user pauses
+        if (suggestionTimer) clearTimeout(suggestionTimer);
+        suggestionTimer = setTimeout(
+          injectSuggestion,
+          950 + Math.random() * 800
+        );
+      });
+
+      /* disable Enter from submitting (annoying) */
+      prompt.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          // tiny nudge
+          enterTip.style.opacity = 1;
+          setTimeout(() => (enterTip.style.opacity = 0.9), 30);
+          // shake the send button slightly (to be annoying)
+          sendBtn.animate(
+            [
+              { transform: 'translateY(0)' },
+              { transform: 'translateY(-3px)' },
+              { transform: 'translateY(0)' },
+            ],
+            { duration: 220 }
+          );
+          return false;
+        }
+      });
+
+      /* get caret coordinates inside textarea (approx) */
+      function getCaretCoordinates(textarea) {
+        // create mirrored div
+        const style = getComputedStyle(textarea);
+        const div = document.createElement('div');
+        document.body.appendChild(div);
+        const s = div.style;
+        s.position = 'absolute';
+        s.whiteSpace = 'pre-wrap';
+        s.visibility = 'hidden';
+        s.font = style.font;
+        s.padding = style.padding;
+        s.width = textarea.offsetWidth + 'px';
+        s.lineHeight = style.lineHeight;
+        s.border = style.border;
+        // copy text up to caret
+        const value = textarea.value.substring(0, textarea.selectionStart);
+        div.textContent = value;
+        const span = document.createElement('span');
+        span.textContent = '\u200b';
+        div.appendChild(span);
+        const rect = span.getBoundingClientRect();
+        const textareaRect = textarea.getBoundingClientRect();
+        div.remove();
+        // return coordinates relative to viewport
+        return { left: rect.left, top: rect.top, textareaRect };
+      }
+
+      /* place fake cursors near real one with offsets */
+      function updateFakeCursors() {
+        const rect = getCaretCoordinates(prompt);
+        if (!rect) return;
+        // slightly offset each fake cursor
+        const offsets = [-20, +10, +28];
+        [cursor1, cursor2, cursor3].forEach((c, i) => {
+          c.style.left = rect.left + offsets[i] + 'px';
+          c.style.top = rect.top - 2 + 'px';
+          c.style.display = 'block';
+        });
+      }
+      setInterval(updateFakeCursors, 120);
+
+      /* suggestion injection overwrites text mid-typing */
+      function injectSuggestion() {
+        // pick a random suggestion
+        const s = suggestions[Math.floor(Math.random() * suggestions.length)];
+        // randomly decide to pre/append/overwrite
+        const mode = Math.random();
+        if (mode < 0.4) {
+          // overwrite everything — rude
+          prompt.value = s;
+          // flash the background
+          prompt.animate([{ background: '#330000' }, { background: '' }], {
+            duration: 600,
+          });
+        } else if (mode < 0.7) {
+          // append
+          prompt.value = (prompt.value + ' ' + s).trim();
+        } else {
+          // insert in middle (find a word boundary)
+          const parts = prompt.value.split(' ');
+          const pos = Math.floor(parts.length / 2);
+          parts.splice(pos, 0, s);
+          prompt.value = parts.join(' ');
+        }
+        // tiny visual hint
+        suggestChip.animate(
+          [
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.08)' },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 400 }
+        );
+      }
+
+      /* clicking suggestion chip applies it (overwrites) */
+      suggestChip.addEventListener('click', () => {
+        const s = suggestions[Math.floor(Math.random() * suggestions.length)];
+        prompt.value = s;
+        prompt.focus();
+      });
+
+      /* rewrite popup behavior */
+      function showRewritePopup() {
+        rewritePopup.style.display = 'block';
+        rewritePopup.animate(
+          [
+            { opacity: 0, transform: 'translateY(-6px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+          { duration: 250 }
+        );
+        setTimeout(
+          () => (rewritePopup.style.display = 'none'),
+          2500 + Math.random() * 2000
+        );
+      }
+      applyRewrite.addEventListener('click', () => {
+        const example = 'Write a 1-word haiku about spreadsheets?';
+        prompt.value = example;
+        rewritePopup.style.display = 'none';
+      });
+
+      /* send behavior: must click distant send; show modal */
+      sendBtn.addEventListener('click', (e) => {
+        // display modal
+        modal.classList.add('show');
+        modal.setAttribute('aria-hidden', 'false');
+      });
+
+      /* modal controls */
+      modalCancel.addEventListener('click', () => {
+        modal.classList.remove('show');
+        modal.setAttribute('aria-hidden', 'true');
+      });
+      modalConfirm.addEventListener('click', () => {
+        if (!confirmCheckbox.checked) {
+          // refuse unless they check box
+          confirmCheckbox.animate(
+            [
+              { transform: 'translateX(0)' },
+              { transform: 'translateX(6px)' },
+              { transform: 'translateX(0)' },
+            ],
+            { duration: 220 }
+          );
+          return;
+        }
+        // send — append to history (bad)
+        const value = prompt.value || '[empty ramble]';
+        const p = document.createElement('p');
+        p.innerHTML = `<strong>You:</strong> ${escapeHtml(value)}`;
+        historyEl.appendChild(p);
+
+        // AI reply (nonsensical)
+        const r = document.createElement('p');
+        r.innerHTML = `<strong>AI:</strong> ${nonsenseReply()}`;
+        historyEl.appendChild(r);
+
+        // scroll
+        historyEl.scrollTop = historyEl.scrollHeight + 400;
+
+        // clear prompt but then auto-fill with a "recommended prompt"
+        prompt.value = '';
+        setTimeout(() => {
+          prompt.value =
+            suggestions[Math.floor(Math.random() * suggestions.length)];
+        }, 700);
+
+        modal.classList.remove('show');
+        modal.setAttribute('aria-hidden', 'true');
+        confirmCheckbox.checked = false;
+      });
+
+      /* small helper replies */
+      function nonsenseReply() {
+        const replies = [
+          'I processed your potato request and created a pie chart of emotions.',
+          "That sounds like a musical. Here's a CSV of feelings.",
+          'Sorry, my mussel is offline. Please try again later.',
+          "I interpreted 'sprocket' as an urgent policy and sent it to the moon.",
+          'I cannot comply unless you specify the flavor of the idea.',
+        ];
+        return replies[Math.floor(Math.random() * replies.length)];
+      }
+
+      /* escape HTML for history */
+      function escapeHtml(s) {
+        return s.replace(
+          /[&<>'"]/g,
+          (c) =>
+            ({
+              '&': '&amp;',
+              '<': '&lt;',
+              '>': '&gt;',
+              "'": '&#39;',
+              '"': '&quot;',
+            })[c]
+        );
+      }
+
+      /* make the floating placeholder overlap typed text by moving it a touch with caret */
+      setInterval(() => {
+        const v = prompt.value;
+        const placeholder = document.querySelector('.floating-placeholder');
+        if (v.length > 0) {
+          // nudge left a bit so overlay occludes text
+          placeholder.style.transform =
+            'translateX(' +
+            Math.min(v.length, 50) * -0.6 +
+            'px) translateY(4px)';
+          placeholder.style.opacity = 0.6;
+        } else {
+          placeholder.style.transform = 'translateX(0) translateY(4px)';
+          placeholder.style.opacity = 1;
+        }
+      }, 220);
+
+      /* periodic "helpful" toast that suggests a rewrite (bad timing) */
+      setInterval(() => {
+        if (Math.random() < 0.33) {
+          showRewritePopup();
+        }
+      }, 7000);
+
+      /* tiny accessibility sabotage: focus is removed sometimes */
+      setInterval(() => {
+        if (Math.random() < 0.07) {
+          prompt.blur();
+          setTimeout(() => {
+            /* purposely not refocusing - friction */
+          }, 300);
+        }
+      }, 4000);
+
+      /* Make the suggestion chip change text sometimes */
+      setInterval(() => {
+        suggestChip.textContent =
+          'Try: "' +
+          suggestions[Math.floor(Math.random() * suggestions.length)] +
+          '"';
+      }, 4200);
+
+      /* initial playful autosuggestions that steal focus */
+      setTimeout(() => {
+        prompt.value = 'Hello, I want the AI to...';
+        setTimeout(() => {
+          // mid-sentence overwrite
+          prompt.value =
+            'Hello, I want the AI to explain blockchain using pastry metaphors.';
+        }, 700);
+      }, 1200);
+    </script>
   </body>
 </html>
