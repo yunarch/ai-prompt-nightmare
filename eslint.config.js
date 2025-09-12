@@ -4,5 +4,4 @@ export default config({
   typescript: {
     tsconfigPath: './tsconfig.json',
   },
-  react: true,
 });
